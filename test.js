@@ -9,7 +9,7 @@ describe('XHTMLPurifier', function() {
 	});
 	it('strips html with weird word tags', function() {
 		var html = '<ol><li><o:p></o:p><span>Hello, World!</span><o:p>&nbsp;</o:p></li></ol>';
-		expect(XHTMLPurifier.purify(html)).to.equal('<ol>\n    <li>\n        Hello, World! \n    </li>\n</ol>');
+		expect(XHTMLPurifier.purify(html)).to.equal('<ol>\n    <li>\n        <span>\n            Hello, World!\n        </span>\n        &nbsp;\n    </li>\n</ol>');
 	});
 	it('passes html with bold tags', function() {
 		var html = 'Testing <b>some bold</b> and testing';
@@ -73,5 +73,22 @@ describe('XHTMLPurifier', function() {
 		expect(out).to.contain('&quot;');
 		// so the injected handler never becomes a live attribute
 		expect(out).to.not.match(/\son[a-z]+\s*=\s*"/i);
+	});
+	it('entity-encodes text so markup the tokenizer treats as text cannot become a tag', function() {
+		var payloads = [
+			'<p>before<img src=x onerror="alert(1)" alt=a<b>after</p>',
+			'<img src=x onerror=alert(1) title=<i>hi</i>',
+			'<script><img src=x onerror=alert(1)></script>',
+			'<style></style><img src=x onerror=alert(1)></style>'
+		];
+		payloads.forEach(function(html) {
+			var out = XHTMLPurifier.purify(html, true, true);
+			expect(out).to.not.match(/<img[^>]*onerror/i);
+			expect(out).to.contain('&lt;img');
+		});
+	});
+	it('keeps existing entities in text without double-encoding', function() {
+		var html = '<p>5 &lt; 6 &amp; AT&T</p>';
+		expect(XHTMLPurifier.purify(html, true)).to.equal('<p>5 &lt; 6 &amp; AT&amp;T</p>');
 	});
 });

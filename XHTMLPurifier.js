@@ -76,9 +76,17 @@ var XHTMLPurifier = (function() {
 			return this.text;
 		},
 		toString: function() {
+			// SECURITY: the tokenizer can classify markup it fails to parse as text
+			// (e.g. an unquoted attribute value containing "<"), so text must be
+			// encoded on output or a browser will re-parse it as a live tag.
+			// Existing entities are kept as-is so purify() stays idempotent.
+			var encoded = this.text
+				.replace(/&(?![a-zA-Z][a-zA-Z0-9]*;|#\d+;|#x[0-9a-fA-F]+;)/g, "&amp;")
+				.replace(/</g, "&lt;")
+				.replace(/>/g, "&gt;");
 			// WARNING: The second parameter passed to this.text.replace changed from the original
 			// ' ' to '&nbsp;'
-			return this.isEmpty() ? '' : indentation(this.depth(), true) + this.text.replace(/(&nbsp;)+/, '&nbsp;');
+			return this.isEmpty() ? '' : indentation(this.depth(), true) + encoded.replace(/(&nbsp;)+/, '&nbsp;');
 		},
 		depth: function() {
 			return this.parent.depth() + 1;
